@@ -78,3 +78,26 @@ export function createFilterPreset(
     filters: cloneFilters(filters),
   }
 }
+
+export function mergeFilterPresets(
+  primary: FilterPreset[],
+  secondary: FilterPreset[],
+): FilterPreset[] {
+  const byId = new Map<string, FilterPreset>()
+  for (const list of [primary, secondary]) {
+    for (const row of list) {
+      const normalized = normalizeFilterPreset(row)
+      if (!normalized) continue
+      if (!byId.has(normalized.id)) byId.set(normalized.id, normalized)
+    }
+  }
+  return [...byId.values()].slice(0, 12)
+}
+
+export function normalizeFilterPresetList(value: unknown): FilterPreset[] {
+  if (!Array.isArray(value)) return []
+  return value
+    .map(normalizeFilterPreset)
+    .filter((row): row is FilterPreset => row !== null)
+    .slice(0, 12)
+}

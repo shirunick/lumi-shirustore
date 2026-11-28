@@ -21,3 +21,11 @@ export function h<K extends keyof HTMLElementTagNameMap>(
   }
   return el
 }
+
+export function isCoarsePointer(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(pointer: coarse)').matches
+  )
+}

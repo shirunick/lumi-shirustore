@@ -254,7 +254,6 @@ function rememberCreatorHit(
   return false
 }
 
-/** Datacat has no /creators index — discover by paging popular catalog cards. */
 export async function fetchCreatorDirectoryPage(
   client: DatacatClient,
   opts: {

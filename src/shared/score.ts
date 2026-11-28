@@ -24,11 +24,11 @@ export function parseScore(value: unknown): number | null {
 
 export function scorePresentation(value: number | null | undefined): ScoreView {
   if (value === null || value === undefined) {
-    return { label: '—', tier: 'none', value: null }
+    return { label: '-', tier: 'none', value: null }
   }
   const score = Number(value)
   if (!Number.isFinite(score)) {
-    return { label: '—', tier: 'none', value: null }
+    return { label: '-', tier: 'none', value: null }
   }
   const rounded = Math.round(score)
   return {

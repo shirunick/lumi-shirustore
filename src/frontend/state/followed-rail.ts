@@ -6,6 +6,7 @@ import { fetchCreatorBootstrap } from '../api/catalog'
 
 type CacheEntry = {
   at: number
+  name: string
   characters: CatalogCharacter[]
 }
 
@@ -15,7 +16,10 @@ export const FOLLOWED_RAIL_CREATOR_STEP = 4
 const PER_CREATOR = 8
 const CONCURRENCY = 2
 
-export function createFollowedRailLoader(client: DatacatClient) {
+export function createFollowedRailLoader(
+  client: DatacatClient,
+  onCreatorsResolved?: (namesByRef: ReadonlyMap<string, string>) => void,
+) {
   const cache = new Map<string, CacheEntry>()
 
   async function mapPool<T, R>(
@@ -51,18 +55,37 @@ export function createFollowedRailLoader(client: DatacatClient) {
       opts.creatorCount ?? FOLLOWED_RAIL_DEFAULT_CREATORS,
     )
     const selected = follows.slice(0, creatorCount)
+    const resolvedNames = new Map<string, string>()
     const batches = await mapPool(selected, CONCURRENCY, async (creator) => {
       const hit = cache.get(creator.ref)
-      if (hit && now - hit.at < TTL_MS) return hit.characters
+      if (hit && now - hit.at < TTL_MS) {
+        if (hit.name && hit.name.toLowerCase() !== creator.ref) {
+          resolvedNames.set(creator.ref, hit.name)
+        }
+        return hit.characters
+      }
       try {
         const page = await fetchCreatorBootstrap(client, creator.ref, signal)
         const characters = page.characters.slice(0, PER_CREATOR)
-        cache.set(creator.ref, { at: Date.now(), characters })
+        cache.set(creator.ref, {
+          at: Date.now(),
+          name: page.creator.name,
+          characters,
+        })
+        if (
+          page.creator.name &&
+          page.creator.name.toLowerCase() !== creator.ref
+        ) {
+          resolvedNames.set(creator.ref, page.creator.name)
+        }
         return characters
       } catch {
         return [] as CatalogCharacter[]
       }
     })
+    if (resolvedNames.size > 0) {
+      onCreatorsResolved?.(resolvedNames)
+    }
     return appendUniqueById([], batches.flat())
   }
 

@@ -95,6 +95,7 @@ async function handleMessage(
           ...(message.responseType !== undefined
             ? { responseType: message.responseType }
             : {}),
+          ...(message.headers !== undefined ? { headers: message.headers } : {}),
         },
         userId,
       )
@@ -104,6 +105,7 @@ async function handleMessage(
         status: result.status,
         data: result.data,
         encoding: result.encoding,
+        headers: result.headers,
       }
     }
     case 'user_store_get': {

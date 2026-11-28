@@ -149,7 +149,7 @@ async function ensureVerification(
     })()
     if (popupClosed && closedAt === null) {
       closedAt = Date.now()
-      onStatus?.('Popup closed — confirming Datacat check…')
+      onStatus?.('Popup closed. Confirming Datacat check…')
     }
 
     let statusPayload: unknown
@@ -160,7 +160,7 @@ async function ensureVerification(
       )
     } catch (error) {
       if (error instanceof DatacatApiError && error.status === 429) {
-        onStatus?.('Rate limited — waiting to re-check…')
+        onStatus?.('Rate limited. Waiting to re-check…')
         await sleep(Math.max(intervalSec, 5) * 1000, signal)
         continue
       }

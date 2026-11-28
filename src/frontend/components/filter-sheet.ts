@@ -14,7 +14,8 @@ import {
   type FilterPreset,
 } from '../../shared/filter-presets'
 import type { CatalogTag } from '../../shared/tags'
-import { h } from '../dom'
+import type { UserStoreClient } from '../api/user-store'
+import { h, isCoarsePointer } from '../dom'
 import { icon } from '../icons'
 import { openPromptSheet } from '../ui/pickers'
 
@@ -25,11 +26,14 @@ export function openFilterSheet(opts: {
   onApply: (filters: CatalogFilters) => void
   onClose: () => void
   onLoadTags?: (search: string) => Promise<CatalogTag[]>
+  userStore?: UserStoreClient
+  signal?: AbortSignal
 }): { destroy: () => void } {
   let draft = cloneFilters(opts.filters)
   let tags = [...opts.tags]
   let presets = loadFilterPresets()
   let tagTimer: ReturnType<typeof setTimeout> | null = null
+  let destroyed = false
 
   opts.host.classList.add('ss-root--sheet-open')
 
@@ -133,7 +137,7 @@ export function openFilterSheet(opts: {
       tagsHeader,
       h('div', {
         class: 'ss-filter-hint',
-        text: 'Tap once to include, twice to exclude, again to clear.',
+        text: `${isCoarsePointer() ? 'Tap' : 'Click'} once to include, twice to exclude, again to clear.`,
       }),
       selectedTags,
       tagSearch,
@@ -283,6 +287,7 @@ export function openFilterSheet(opts: {
       )
       return
     }
+    const verb = isCoarsePointer() ? 'Tap' : 'Click'
     for (const tag of tags.slice(0, 40)) {
       const state = tagState(tag)
       const prefix = state === 'include' ? '+ ' : state === 'exclude' ? '− ' : ''
@@ -293,13 +298,27 @@ export function openFilterSheet(opts: {
         'data-state': state,
         title:
           state === 'off'
-            ? 'Tap to include'
+            ? `${verb} to include`
             : state === 'include'
-              ? 'Tap again to exclude'
-              : 'Tap again to clear',
+              ? `${verb} again to exclude`
+              : `${verb} again to clear`,
       })
       button.addEventListener('click', () => cycleTag(tag))
       tagRow.append(button)
+    }
+  }
+
+  async function persistPresets(next: FilterPreset[]): Promise<void> {
+    presets = next
+    renderPresets()
+    if (!opts.userStore) {
+      saveFilterPresets(next)
+      return
+    }
+    try {
+      await opts.userStore.saveFilterPresets(next, opts.signal)
+    } catch {
+      saveFilterPresets(next)
     }
   }
 
@@ -312,13 +331,18 @@ export function openFilterSheet(opts: {
       return
     }
     for (const preset of presets) {
-      const wrap = h('div', { class: 'ss-filter-preset' })
-      const button = h('button', {
-        class: 'ss-filter-chip',
+      const chip = h('div', {
+        class: 'ss-filter-preset-chip',
+        role: 'group',
+        'aria-label': preset.name,
+      })
+      const apply = h('button', {
+        class: 'ss-filter-preset-apply',
         type: 'button',
         text: preset.name,
+        title: `Apply ${preset.name}`,
       })
-      button.addEventListener('click', () => {
+      apply.addEventListener('click', () => {
         draft = cloneFilters(preset.filters)
         renderScore()
         renderFollowed()
@@ -328,18 +352,17 @@ export function openFilterSheet(opts: {
         updateApplyLabel()
       })
       const remove = h('button', {
-        class: 'ss-filter-chip ss-filter-chip-danger',
+        class: 'ss-filter-preset-remove',
         type: 'button',
         text: '×',
         title: `Remove ${preset.name}`,
+        'aria-label': `Remove ${preset.name}`,
       })
       remove.addEventListener('click', () => {
-        presets = presets.filter((row) => row.id !== preset.id)
-        saveFilterPresets(presets)
-        renderPresets()
+        void persistPresets(presets.filter((row) => row.id !== preset.id))
       })
-      wrap.append(button, remove)
-      presetRow.append(wrap)
+      chip.append(apply, remove)
+      presetRow.append(chip)
     }
   }
 
@@ -359,6 +382,11 @@ export function openFilterSheet(opts: {
       void refreshTags(tagSearch.value.trim())
     }, 250)
   })
+  tagSearch.addEventListener('focus', () => {
+    window.requestAnimationFrame(() => {
+      tagSearch.scrollIntoView({ block: 'center', inline: 'nearest' })
+    })
+  })
 
   clearTagsBtn.addEventListener('click', () => {
     draft = { ...draft, tagIds: [], excludeTags: [] }
@@ -376,9 +404,7 @@ export function openFilterSheet(opts: {
     }).then((name) => {
       if (!name) return
       const preset: FilterPreset = createFilterPreset(name, draft)
-      presets = [preset, ...presets].slice(0, 12)
-      saveFilterPresets(presets)
-      renderPresets()
+      void persistPresets([preset, ...presets].slice(0, 12))
     })
   })
 
@@ -409,6 +435,7 @@ export function openFilterSheet(opts: {
   window.addEventListener('keydown', onKey)
 
   function destroy(): void {
+    destroyed = true
     if (tagTimer) clearTimeout(tagTimer)
     window.removeEventListener('keydown', onKey)
     opts.host.classList.remove('ss-root--sheet-open')
@@ -424,6 +451,13 @@ export function openFilterSheet(opts: {
   renderPresets()
   updateApplyLabel()
   void refreshTags('')
+  if (opts.userStore) {
+    void opts.userStore.loadFilterPresets(opts.signal).then((list) => {
+      if (destroyed) return
+      presets = list
+      renderPresets()
+    })
+  }
 
   return { destroy }
 }

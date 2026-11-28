@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <img alt="version" src="https://img.shields.io/badge/version-v0.1.3-purple" />
+  <img alt="version" src="https://img.shields.io/badge/version-v0.2.0-purple" />
 </p>
 
 A [Datacat](https://datacat.run) character store for [Lumiverse](https://github.com/prolix-oc/Lumiverse). Browse, swipe, and import cards without leaving the app. Made mobile first, optimized for desktop as well.
@@ -40,12 +40,34 @@ Like a card? Import pulls the card, avatar, and lorebook (when Datacat has one) 
 
 ### Shelf and Library
 
-Shelf is where your collections live, plus the creators you follow (follows stay in ShiruStore, not Datacat account follows). Library is everything you imported here: open again, or remove (drops the ShiruStore entry and deletes the Lumiverse character).
+Shelf is where your collections live, plus the creators you follow. Library is everything you imported here: open again, or remove (drops the ShiruStore entry and deletes the Lumiverse character).
 
 <p align="center">
   <img src="assets/screenshots/shelf.png" alt="Shelf collections and followed creators" width="320" />
   <img src="assets/screenshots/library.png" alt="Library of imported characters" width="320" />
 </p>
+
+### Datacat account
+
+Linking is optional. Tap **Link** in the nav to connect your Datacat account and keep your Shelf in sync across devices. Browsing and importing work the same without it.
+
+<p align="center">
+  <img src="assets/screenshots/account_unlinked.png" alt="Datacat account page before linking" width="320" />
+  <img src="assets/screenshots/account_linked.png" alt="Datacat account page with sync health" width="320" />
+</p>
+
+Everything is opt in:
+
+- **Sync follows** is one switch on the account page. When on, creators you follow here and on Datacat become one list.
+- **Collections** stay local until you turn on **Sync with Datacat** on that collection, or when you create it. Published collections are visible to everyone on Datacat.
+- If a local and a Datacat collection share a name, ShiruStore asks whether to merge them or keep both.
+- Deleting a synced collection asks whether to delete it on Datacat too, or only remove the copy here.
+
+<p align="center">
+  <img src="assets/screenshots/toggle_sync.png" alt="Sync with Datacat toggle on a collection" width="480" />
+</p>
+
+ShiruStore polls Datacat regularly. **Sync now** forces a refresh. **Disconnect Datacat** removes the link; your local Shelf stays.
 
 ## Install
 
@@ -61,7 +83,7 @@ Your first import may open a Datacat security check. If your browser blocks it, 
 
 ## Good to know
 
-- Follows and collections are stored in ShiruStore, not in your Datacat account.
+- Without a linked Datacat account, follows and collections stay local and still sync across your Lumiverse devices.
 - Excluding tags often works better than including them, because a lot of cards skip obvious tags.
 - Pairs well with [LumiLens](https://github.com/shirunick/lumilens). Turn on **Warm on create** in LumiLens and Ari will write pitches and Tinder blurbs in the background as you import cards here.
 

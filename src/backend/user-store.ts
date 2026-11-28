@@ -8,6 +8,8 @@ const PATHS: Record<UserStoreKey, string> = {
   playlists: 'playlists.json',
   imports: 'imports.json',
   follows: 'follows.json',
+  filter_presets: 'filter_presets.json',
+  preferences: 'preferences.json',
 }
 
 export type UserStoreApi = {

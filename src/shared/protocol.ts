@@ -1,14 +1,20 @@
 import type {
+  DatacatRequestHeaders,
   DatacatResponseType,
   HealthInfo,
   HttpMethod,
 } from './types'
 
-export type RequestBase = {
+type RequestBase = {
   requestId: string
 }
 
-export type UserStoreKey = 'playlists' | 'imports' | 'follows'
+type UserStoreKey =
+  | 'playlists'
+  | 'imports'
+  | 'follows'
+  | 'filter_presets'
+  | 'preferences'
 
 export type FrontendToBackend =
   | (RequestBase & { type: 'health' })
@@ -18,6 +24,7 @@ export type FrontendToBackend =
       method?: HttpMethod
       body?: unknown
       responseType?: DatacatResponseType
+      headers?: DatacatRequestHeaders
     })
   | (RequestBase & {
       type: 'user_store_get'
@@ -41,6 +48,7 @@ export type BackendToFrontend =
       status: number
       data: unknown
       encoding: string | null
+      headers?: Record<string, string>
     }
   | {
       type: 'user_store_result'
@@ -64,12 +72,45 @@ export type BackendToFrontend =
       value: unknown
     }
 
+const HTTP_METHODS: ReadonlySet<string> = new Set([
+  'GET',
+  'POST',
+  'PUT',
+  'DELETE',
+])
+
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
 function isUserStoreKey(value: unknown): value is UserStoreKey {
-  return value === 'playlists' || value === 'imports' || value === 'follows'
+  return (
+    value === 'playlists' ||
+    value === 'imports' ||
+    value === 'follows' ||
+    value === 'filter_presets' ||
+    value === 'preferences'
+  )
+}
+
+function parseRequestHeaders(
+  value: unknown,
+): DatacatRequestHeaders | undefined {
+  if (!isRecord(value)) return undefined
+  const headers: DatacatRequestHeaders = {}
+  const ifNoneMatch = value['If-None-Match']
+  const ifMatch = value['If-Match']
+  const idempotencyKey = value['Idempotency-Key']
+  if (typeof ifNoneMatch === 'string' && ifNoneMatch.trim()) {
+    headers['If-None-Match'] = ifNoneMatch.trim()
+  }
+  if (typeof ifMatch === 'string' && ifMatch.trim()) {
+    headers['If-Match'] = ifMatch.trim()
+  }
+  if (typeof idempotencyKey === 'string' && idempotencyKey.trim()) {
+    headers['Idempotency-Key'] = idempotencyKey.trim()
+  }
+  return Object.keys(headers).length ? headers : undefined
 }
 
 export function requestIdFromPayload(value: unknown): string | null {
@@ -107,8 +148,8 @@ export function parseFrontendMessage(
       const method =
         methodRaw === undefined
           ? undefined
-          : methodRaw === 'GET' || methodRaw === 'POST'
-            ? methodRaw
+          : typeof methodRaw === 'string' && HTTP_METHODS.has(methodRaw)
+            ? (methodRaw as HttpMethod)
             : null
       if (method === null) return null
       const responseTypeRaw = value.responseType
@@ -119,6 +160,7 @@ export function parseFrontendMessage(
             ? responseTypeRaw
             : null
       if (responseType === null) return null
+      const headers = parseRequestHeaders(value.headers)
       const msg: FrontendToBackend = {
         type,
         requestId,
@@ -126,6 +168,7 @@ export function parseFrontendMessage(
         ...(method !== undefined ? { method } : {}),
         ...(responseType !== undefined ? { responseType } : {}),
         ...('body' in value ? { body: value.body } : {}),
+        ...(headers ? { headers } : {}),
       }
       return msg
     }

@@ -4,6 +4,7 @@ export type FollowedCreator = {
   ref: string
   name: string
   followedAt: string
+  syncedAccountId?: string
 }
 
 const STORAGE_KEY = 'shirustore:followed-creators'
@@ -17,10 +18,15 @@ export function normalizeFollowedCreator(
     .toLowerCase()
   if (!ref) return null
   const followedAt = String(value.followedAt || '').trim()
+  const syncedAccountId =
+    typeof value.syncedAccountId === 'string' && value.syncedAccountId.trim()
+      ? value.syncedAccountId.trim().toLowerCase()
+      : undefined
   return {
     ref,
     name: String(value.name || ref).trim() || ref,
     followedAt: followedAt || new Date(0).toISOString(),
+    ...(syncedAccountId !== undefined ? { syncedAccountId } : {}),
   }
 }
 
@@ -84,6 +90,23 @@ export function unfollowCreator(
 ): FollowedCreator[] {
   const cleaned = ref.trim().toLowerCase()
   return creators.filter((row) => row.ref !== cleaned)
+}
+
+export function updateFollowedCreatorNames(
+  creators: FollowedCreator[],
+  namesByRef: ReadonlyMap<string, string>,
+): { creators: FollowedCreator[]; changed: boolean } {
+  if (!namesByRef.size) return { creators, changed: false }
+  let changed = false
+  const next = creators.map((row) => {
+    const resolved = namesByRef.get(row.ref)?.trim()
+    if (!resolved || resolved === row.name || resolved.toLowerCase() === row.ref) {
+      return row
+    }
+    changed = true
+    return { ...row, name: resolved }
+  })
+  return { creators: changed ? next : creators, changed }
 }
 
 export function mergeFollowedCreators(
